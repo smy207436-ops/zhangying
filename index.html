@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>今天吃什么 - 终极决定器</title>
+
+<style>
+  body { 
+    text-align: center; 
+    background: #0f172a; 
+    color: #fff; 
+    font-family: -apple-system, "Helvetica Neue", sans-serif;
+    overflow-x: hidden;
+  }
+  
+  h2 { margin-top: 30px; letter-spacing: 2px; }
+
+  /* 指针样式 */
+  #pointer {
+    width: 0; height: 0;
+    margin: 20px auto -10px;
+    border-left: 15px solid transparent;
+    border-right: 15px solid transparent;
+    border-top: 30px solid #ff4757; /* 改为向下指 */
+    position: relative;
+    z-index: 10;
+    filter: drop-shadow(0 2px 5px rgba(0,0,0,0.5));
+  }
+
+  /* 转盘外框 */
+  #wheel-container {
+    position: relative;
+    width: 340px;
+    height: 340px;
+    margin: 0 auto 30px;
+  }
+
+  #wheel {
+    width: 320px; height: 320px;
+    margin: 0 auto;
+    border-radius: 50%;
+    border: 10px solid #ffd700;
+    box-shadow: 0 0 30px rgba(255, 215, 0, 0.3), inset 0 0 20px rgba(0,0,0,0.5);
+    transition: transform 4s cubic-bezier(0.15, 0, 0.15, 1);
+    position: relative;
+    overflow: hidden;
+    background: #1e293b;
+  }
+
+  .segment {
+    position: absolute;
+    width: 50%; height: 50%;
+    transform-origin: 100% 100%;
+    left: 0; top: 0;
+  }
+
+  .content {
+    position: absolute;
+    left: 30px; top: 60px;
+    width: 100px;
+    text-align: center;
+    color: white;
+    text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+  }
+
+  button {
+    padding: 15px 40px;
+    font-size: 20px;
+    font-weight: bold;
+    border: none;
+    border-radius: 50px;
+    background: linear-gradient(45deg, #f093fb 0%, #f5576c 100%);
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 5px 15px rgba(245, 87, 108, 0.4);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  button:active { transform: scale(0.95); }
+  button:disabled { background: #64748b; cursor: not-allowed; }
+
+  #result { 
+    margin-top: 25px; 
+    font-size: 28px; 
+    font-weight: bold;
+    color: #ffd700; 
+    height: 40px;
+  }
+</style>
+</head>
+
+<body>
+
+<h2>🍜 今天吃什么？</h2>
+
+<div id="wheel-container">
+  <div id="pointer"></div>
+  <div id="wheel"></div>
+</div>
+
+<button id="spinBtn" onclick="spin()">开始抽取</button>
+<p id="result"></p >
+
+<script>
+const prizes = [
+  { name: "板面", img: "https://img.icons8.com/color/96/noodles.png" },
+  { name: "饺子", img: "https://img.icons8.com/color/96/dumpling.png" },
+  { name: "米线", img: "https://img.icons8.com/color/96/rice-noodles.png" },
+  { name: "烤鸭", img: "https://img.icons8.com/color/96/roast-chicken.png" },
+  { name: "汉堡", img: "https://img.icons8.com/color/96/hamburger.png" },
+  { name: "披萨", img: "https://img.icons8.com/color/96/pizza.png" },
+  { name: "黄焖鸡", img: "https://img.icons8.com/color/96/stew.png" },
+  { name: "炸鸡", img: "https://img.icons8.com/color/96/fried-chicken.png" },
+  { name: "馄饨", img: "https://img.icons8.com/color/96/wonton.png" }
+];
+
+function drawWheel(){
+  const wheel = document.getElementById("wheel");
+  const count = prizes.length;
+  const angle = 360 / count;
+
+  prizes.forEach((p, i) => {
+    const seg = document.createElement("div");
+    seg.className = "segment";
+    
+    // 计算扇区旋转和倾斜
+    // 这里的逻辑修复了内容的形变
+    seg.style.transform = `rotate(${i * angle}deg) skewY(${90 - angle}deg)`;
+    seg.style.background = `hsl(${i * (360/count)}, 65%, 45%)`;
+    seg.style.border = "1px solid rgba(255,255,255,0.1)";
+
+    const content = document.createElement("div");
+    content.className = "content";
+    // 关键：反向旋转和反向倾斜，确保文字正对着用户
+    content.style.transform = `skewY(-${90 - angle}deg) rotate(-${90 - angle/2}deg)`;
+    
+    content.innerHTML = `
+      < img src="${p.img}" style="width:45px;height:45px;filter:drop-shadow(2px 2px 2px rgba(0,0,0,0.5))">
+      <div style="margin-top:8px; font-size:14px;">${p.name}</div>
+    `;
+
+    seg.appendChild(content);
+    wheel.appendChild(seg);
+  });
+}
+
+drawWheel();
+
+let currentRotation = 0;
+let rotating = false;
+
+function spin(){
+  if(rotating) return;
+  rotating = true;
+  
+  const btn = document.getElementById("spinBtn");
+  const resultDisplay = document.getElementById("result");
+  
+  btn.disabled = true;
+  resultDisplay.innerText = "正在挑选美味...";
+
+  const count = prizes.length;
+  const anglePerItem = 360 / count;
+  
+  // 随机选一个索引
+  const randomIndex = Math.floor(Math.random() * count);
+  
+  // 计算旋转角度：
+  // 1. 至少转5圈 (360 * 5)
+  // 2. 减去目标索引的角度
+  // 3. 减去 anglePerItem/2 让指针指在扇区中间
+  const additionalRotation = (360 * 5) + (360 - (randomIndex * anglePerItem) - anglePerItem/2);
+  currentRotation += additionalRotation;
+
+  document.getElementById("wheel").style.transform = `rotate(${currentRotation}deg)`;
+
+  setTimeout(() => {
+    resultDisplay.innerText = "🎉 今天就吃： " + prizes[randomIndex].name + "！";
+    rotating = false;
+    btn.disabled = false;
+  }, 4000);
+}
+</script>
+
+</body>
+</html>
